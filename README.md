@@ -45,21 +45,47 @@ python main.py --dm-only
 python main.py --reels-only
 ```
 
+## Dois modos disponíveis
+
+O projeto tem **duas implementações** que você pode rodar — não rode as duas ao mesmo tempo na mesma conta.
+
+| Modo | Diretório | Quando usar |
+|---|---|---|
+| **instagrapi (polling)** | `src/` + `main.py` | Setup rápido, dev, teste. Funciona em qualquer conta. Não-oficial. |
+| **Graph API (webhooks)** | `webhook_server/` | **Recomendado para produção em conta profissional.** Oficial Meta, sem risco de ban, latência ~1s. Setup mais trabalhoso. Veja [webhook_server/README.md](webhook_server/README.md). |
+
 ## Estrutura
 
 ```
 .
-├── main.py                    # Ponto de entrada — orquestra os listeners
-├── config.py                  # Carrega .env e expõe configurações
+├── main.py                    # Entry point do modo instagrapi
+├── config.py                  # Config compartilhada
 ├── requirements.txt
-├── src/
+├── src/                       # Modo instagrapi (polling)
 │   ├── instagram_client.py    # Login + sessão persistida
-│   ├── dm_listener.py         # Loop que escuta DMs e responde
-│   ├── reels_listener.py      # Loop que escuta comentários em Reels e responde
-│   ├── responder.py           # Geração de resposta via Claude (multilíngue)
-│   └── seen_store.py          # Persistência de IDs já processados
-└── data/                       # Sessão IG + registro de IDs (criado em runtime)
+│   ├── dm_listener.py         # Loop que escuta DMs
+│   ├── reels_listener.py      # Loop que escuta comentários em Reels
+│   ├── responder.py           # Geração de resposta via Claude (multilíngue) — compartilhado
+│   └── seen_store.py          # Anti-duplicação — compartilhado
+├── webhook_server/            # Modo Graph API oficial
+│   ├── app.py                 # FastAPI app (GET/POST /webhook)
+│   ├── config.py
+│   ├── signature.py           # Validação HMAC-SHA256 da Meta
+│   ├── graph_client.py        # Wrapper async da Graph API
+│   ├── processor.py           # Roteia DMs vs comentários, chama o Responder
+│   └── README.md              # Setup passo-a-passo da Meta
+└── data/                       # Sessão IG + registros de IDs (criado em runtime)
 ```
+
+### Rodar o modo Graph API (resumo)
+
+```bash
+uvicorn webhook_server.app:app --host 0.0.0.0 --port 8000 --reload
+# em outro terminal:
+ngrok http 8000
+```
+
+Veja [webhook_server/README.md](webhook_server/README.md) para o setup completo do App na Meta, tokens e cadastro do webhook.
 
 ## Avisos
 
